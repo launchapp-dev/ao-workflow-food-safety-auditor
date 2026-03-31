@@ -1,0 +1,24 @@
+{
+  "facility_id": "FACILITY-001",
+  "name": "Riverside Cold Storage & Distribution",
+  "address": "123 Industrial Blvd, Riverside, CA 92501",
+  "facility_type": "cold-storage-distribution",
+  "product_categories": ["raw-produce", "dairy", "frozen-foods"],
+  "risk_classification": "high",
+  "applicable_standards": ["FDA 21 CFR 117", "FSMA Preventive Controls", "CA CDFA Title 3"],
+  "audit_frequency_days": 90,
+  "last_audit_date": "2025-12-15",
+  "last_audit_result": "conditional-pass",
+  "last_audit_open_caps": 3,
+  "third_party_certifications": ["SQF Level 2", "GFSI"],
+  "github_repo": "your-org/food-safety-caps",
+  "known_risk_areas": [
+    "Walk-in cooler Unit B door seal (recurring finding since 2024-09)",
+    "Allergen changeover documentation gaps (MAJOR finding 2025-12-15)"
+  ],
+  "contact": {
+    "facility_manager": "Operations Manager",
+    "qa_lead": "QA Supervisor",
+    "food_safety_team": "food-safety-lead"
+  }
+}

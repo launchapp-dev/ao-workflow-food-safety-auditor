@@ -1,0 +1,41 @@
+{
+  "facility_id": "FACILITY-001",
+  "as_of_date": "2026-03-31",
+  "total_food_handlers": 24,
+  "training_programs": [
+    {
+      "program": "Food Handler Certification (CA Food Safety)",
+      "required": true,
+      "certified_count": 24,
+      "expired_count": 0,
+      "certification_period_years": 3,
+      "status": "PASS"
+    },
+    {
+      "program": "HACCP Awareness Training",
+      "required": true,
+      "certified_count": 22,
+      "expired_count": 2,
+      "certification_period_years": 1,
+      "status": "FAIL",
+      "note": "2 employees (TECH-06, TECH-07) expired 2025-12-01. Retraining scheduled 2026-04-10."
+    },
+    {
+      "program": "Allergen Control Procedures",
+      "required": true,
+      "certified_count": 24,
+      "expired_count": 0,
+      "certification_period_years": 1,
+      "status": "PASS"
+    },
+    {
+      "program": "Forklift Operator Safety",
+      "required": false,
+      "certified_count": 8,
+      "expired_count": 0,
+      "status": "PASS"
+    }
+  ],
+  "illness_policy_acknowledged_count": 24,
+  "illness_policy_acknowledged_percent": 100
+}

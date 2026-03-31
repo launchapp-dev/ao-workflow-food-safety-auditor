@@ -1,0 +1,18 @@
+{
+  "facility_id": "FACILITY-001",
+  "log_date": "2026-03-31",
+  "readings": [
+    { "equipment_id": "COOLER-A", "equipment_type": "refrigeration", "timestamp": "2026-03-31T00:00:00Z", "temp_f": 38.2, "location": "Zone A - Dairy" },
+    { "equipment_id": "COOLER-A", "equipment_type": "refrigeration", "timestamp": "2026-03-31T02:00:00Z", "temp_f": 38.5, "location": "Zone A - Dairy" },
+    { "equipment_id": "COOLER-A", "equipment_type": "refrigeration", "timestamp": "2026-03-31T04:00:00Z", "temp_f": 38.1, "location": "Zone A - Dairy" },
+    { "equipment_id": "COOLER-A", "equipment_type": "refrigeration", "timestamp": "2026-03-31T06:00:00Z", "temp_f": 38.4, "location": "Zone A - Dairy" },
+    { "equipment_id": "COOLER-B", "equipment_type": "refrigeration", "timestamp": "2026-03-31T00:00:00Z", "temp_f": 39.8, "location": "Zone B - Produce" },
+    { "equipment_id": "COOLER-B", "equipment_type": "refrigeration", "timestamp": "2026-03-31T02:00:00Z", "temp_f": 40.9, "location": "Zone B - Produce" },
+    { "equipment_id": "COOLER-B", "equipment_type": "refrigeration", "timestamp": "2026-03-31T04:00:00Z", "temp_f": 43.2, "location": "Zone B - Produce" },
+    { "equipment_id": "COOLER-B", "equipment_type": "refrigeration", "timestamp": "2026-03-31T06:00:00Z", "temp_f": 44.1, "location": "Zone B - Produce" },
+    { "equipment_id": "FREEZER-1", "equipment_type": "freezer", "timestamp": "2026-03-31T00:00:00Z", "temp_f": -2.1, "location": "Freezer Bay - Frozen Foods" },
+    { "equipment_id": "FREEZER-1", "equipment_type": "freezer", "timestamp": "2026-03-31T02:00:00Z", "temp_f": -1.8, "location": "Freezer Bay - Frozen Foods" },
+    { "equipment_id": "FREEZER-1", "equipment_type": "freezer", "timestamp": "2026-03-31T04:00:00Z", "temp_f": -2.3, "location": "Freezer Bay - Frozen Foods" },
+    { "equipment_id": "FREEZER-1", "equipment_type": "freezer", "timestamp": "2026-03-31T06:00:00Z", "temp_f": -1.9, "location": "Freezer Bay - Frozen Foods" }
+  ]
+}

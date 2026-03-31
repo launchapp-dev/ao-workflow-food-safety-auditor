@@ -1,0 +1,488 @@
+phases:
+  # ─── Facility Audit Workflow Phases ───────────────────────────────────────────
+
+  generate-checklist:
+    mode: agent
+    agent: haccp-specialist
+    directive: |
+      Generate a comprehensive HACCP audit checklist for the facility specified in the task input.
+
+      1. Read the facility profile from data/facilities/{facility_id}.json to understand:
+         - Facility type (meat processing, produce wash, bakery, cold storage, etc.)
+         - Product categories and risk classification
+         - Applicable regulatory standards (FDA FSMA, USDA FSIS, state regs)
+         - Previous audit history (query memory for key: "facility/{facility_id}/audit-history")
+
+      2. Build the checklist with these categories:
+         - Temperature Control CCPs (refrigeration, freezer, cooking, hot holding)
+         - Sanitation and Cleaning (sanitation schedule, chemical concentrations, equipment cleaning)
+         - Allergen Management (segregation, label verification, changeover procedures)
+         - Pest Control (traps, exclusion, contractor visit logs)
+         - Employee Hygiene (training records, handwashing, illness policy)
+         - Receiving and Storage (supplier verification, FIFO, temperature at receiving)
+         - HACCP Plan Documentation (current plan, CCP monitoring records, corrective action logs)
+         - Water Safety (potable water testing, ice machine sanitation)
+         - Labeling and Traceability (lot codes, allergen declarations, date coding)
+
+      3. Mark any item that was FAIL or MAJOR in the last 3 audits as watch_item: true
+
+      4. Save the checklist to: checklists/{facility_id}/{today_date}_checklist.json
+         Format: { facility_id, generated_date, regulatory_standards[], items: [{ item_id, category, description, standard_citation, ccp_type, pass_criteria, severity_if_fail, watch_item }] }
+    capabilities:
+      mutates_state: false
+      writes_files: true
+      requires_commit: false
+
+  execute-audit:
+    mode: agent
+    agent: audit-executor
+    directive: |
+      Execute the audit for the facility by reviewing all submitted evidence against the generated checklist.
+
+      1. Load the checklist from: checklists/{facility_id}/{today_date}_checklist.json
+      2. Load the audit evidence package from: data/facilities/{facility_id}/audit-evidence/
+         This directory contains: temperature_logs/, sanitation_records/, training_certs/, maintenance_logs/, lab_results/
+
+      3. For each checklist item:
+         - Identify the relevant evidence document(s)
+         - Evaluate whether the evidence meets the pass criteria
+         - Record your rating: PASS, FAIL, or OBSERVATION
+         - Write a specific finding note citing the actual evidence (or lack thereof)
+         - Record the evidence file name(s) reviewed
+
+      4. Calculate category compliance rates (% of items passing per category)
+
+      5. Flag any item where you observe an IMMEDIATE food safety risk and set immediate_risk: true
+
+      6. Save audit results to: reports/{facility_id}/{today_date}/audit-raw-results.json
+         Format: { facility_id, audit_date, auditor_agent: "audit-executor", items_rated: N,
+           results: [{ item_id, rating, finding_note, evidence_reviewed[], immediate_risk }],
+           category_compliance: { "Temperature Control": 85, "Sanitation": 92, ... } }
+    capabilities:
+      mutates_state: false
+      writes_files: true
+      requires_commit: false
+
+  classify-findings:
+    mode: agent
+    agent: finding-classifier
+    decision_contract:
+      required_fields: [verdict, reasoning, overall_result, critical_count, major_count, minor_count, shutdown_recommended]
+    directive: |
+      Classify all audit findings by severity and determine the overall audit verdict.
+
+      1. Load audit results from: reports/{facility_id}/{today_date}/audit-raw-results.json
+
+      2. For each FAIL or OBSERVATION finding, assign severity:
+         - CRITICAL: Immediate food safety hazard (use strict HACCP severity definitions)
+         - MAJOR: Significant regulatory violation
+         - MINOR: Low-risk deviation
+         - OBSERVATION: Best practice gap only
+
+      3. Determine overall_result:
+         - "pass": Zero critical, zero major, ≤3 minor
+         - "conditional-pass": Zero critical, ≤2 major (corrective action required)
+         - "fail": Any critical OR ≥3 major findings
+
+      4. Calculate risk_score (0-100): weighted sum of findings
+         (critical=30 pts each, major=10 pts each, minor=2 pts each, max 100)
+
+      5. Save classified findings to: reports/{facility_id}/{today_date}/classified-findings.json
+
+      6. Return your verdict with:
+         - verdict: "pass" | "conditional-pass" | "fail"
+         - overall_result: same value
+         - critical_count, major_count, minor_count, observation_count
+         - risk_score
+         - shutdown_recommended: true if any critical finding
+         - immediate_action_required: true if critical_count > 0
+         - reasoning: brief summary of key findings driving the verdict
+    capabilities:
+      mutates_state: false
+      writes_files: true
+      requires_commit: false
+
+  emergency-escalation:
+    mode: agent
+    agent: corrective-action-writer
+    directive: |
+      CRITICAL FOOD SAFETY VIOLATION DETECTED. Immediate escalation required.
+
+      1. Load classified findings from: reports/{facility_id}/{today_date}/classified-findings.json
+      2. Extract all CRITICAL findings
+
+      3. For each critical finding, immediately:
+         a. Write an Emergency Stop Notice to: reports/{facility_id}/{today_date}/emergency-stop-notice.md
+            Include: facility name, date/time, specific violation, affected product lots, recommended action
+            (production halt, product quarantine, regulatory notification)
+         b. Create a GitHub issue with priority label "P0-CRITICAL" and assign to food-safety-lead team
+         c. Document the full corrective action plan (root cause, containment, corrective action, verification)
+
+      4. List all affected product lot codes that may be contaminated or temperature-abused
+
+      5. Specify regulatory notification requirements:
+         - FDA reportable food registry requirement (if applicable)
+         - State health department notification (if applicable)
+         - Mandatory recall assessment triggers
+
+      Save the emergency report to: reports/{facility_id}/{today_date}/emergency-escalation.md
+    capabilities:
+      mutates_state: false
+      writes_files: true
+      requires_commit: false
+
+  create-corrective-actions:
+    mode: agent
+    agent: corrective-action-writer
+    directive: |
+      Generate corrective action plans (CAPs) for all non-compliant findings and create GitHub tracking issues.
+
+      1. Load classified findings from: reports/{facility_id}/{today_date}/classified-findings.json
+      2. Skip any OBSERVATION-only items (log them but no formal CAP needed)
+
+      3. For each MAJOR and MINOR finding:
+         a. Write a Corrective Action Plan with:
+            - Finding ID and description
+            - Root Cause Analysis (5-why or fishbone reasoning)
+            - Immediate Containment Action (what to do NOW)
+            - Corrective Action (systemic fix)
+            - Preventive Action (how to prevent recurrence)
+            - Verification Method (how QA confirms fix)
+            - Responsible Role (e.g., "Production Manager", "QA Supervisor")
+            - Due Date (MAJOR = 30 days from today, MINOR = 90 days)
+            - Required Evidence for Closure
+
+         b. Create a GitHub issue via gh-cli-mcp:
+            - Title: "[{SEVERITY}] {facility_id}: {finding_summary}"
+            - Label: severity level + facility name
+            - Body: Full CAP details formatted in markdown
+
+      4. Save all CAPs to: reports/{facility_id}/{today_date}/corrective-action-plans.md
+
+      5. Store CAP summary in memory:
+         Key: "facility/{facility_id}/open-caps"
+         Value: list of { cap_id, finding_severity, due_date, github_issue_url, status: "open" }
+    capabilities:
+      mutates_state: true
+      writes_files: true
+      requires_commit: false
+
+  generate-audit-report:
+    mode: agent
+    agent: compliance-reporter
+    directive: |
+      Generate the final audit summary report for this facility audit.
+
+      1. Load all audit artifacts:
+         - Checklist: checklists/{facility_id}/{today_date}_checklist.json
+         - Raw results: reports/{facility_id}/{today_date}/audit-raw-results.json
+         - Classified findings: reports/{facility_id}/{today_date}/classified-findings.json
+         - Corrective action plans: reports/{facility_id}/{today_date}/corrective-action-plans.md (if exists)
+
+      2. Pull historical audit trend from memory: "facility/{facility_id}/audit-history"
+
+      3. Generate a complete audit report (Markdown format) with sections:
+         - Executive Summary (one paragraph, overall result, key numbers)
+         - Facility Information (name, address, audit date, auditor, standard)
+         - Audit Results Summary (table: category, items audited, pass rate, critical/major/minor counts)
+         - Critical and Major Findings (detailed descriptions with regulatory citations)
+         - Minor Findings and Observations (brief list)
+         - Compliance Trend (comparison to last 3 audits — improving/declining/stable)
+         - Corrective Action Requirements (summary table with due dates)
+         - Audit Certificate (pass/conditional-pass/fail with official-style formatting)
+         - Next Audit Date (6 months for pass, 3 months for conditional-pass, 1 month for fail)
+
+      4. Save report to: reports/{facility_id}/{today_date}/audit-report.md
+
+      5. Update memory audit history:
+         Key: "facility/{facility_id}/audit-history"
+         Append: { audit_date, result, risk_score, critical_count, major_count, minor_count, report_path }
+
+      6. Update facility trend record:
+         Key: "facility/{facility_id}/trend"
+         Append: { date, compliance_rate, result }
+    capabilities:
+      mutates_state: false
+      writes_files: true
+      requires_commit: false
+
+  manual-critical-review:
+    mode: manual
+    directive: |
+      ⚠️ CRITICAL FOOD SAFETY FINDINGS REQUIRE HUMAN AUTHORIZATION
+
+      A facility audit has identified CRITICAL food safety violations requiring immediate management decision.
+
+      Review the emergency escalation report at:
+        reports/{facility_id}/{today_date}/emergency-escalation.md
+
+      Decisions required:
+      1. AUTHORIZE or REJECT the production shutdown recommendation
+      2. AUTHORIZE or REJECT product quarantine for affected lots
+      3. CONFIRM whether FDA Reportable Food Registry submission is required
+      4. DESIGNATE the response team lead for corrective action oversight
+
+      Approve this gate to proceed with corrective action tracking.
+      Reject to trigger re-audit of the critical CCP in question.
+
+  archive-audit-artifacts:
+    mode: command
+    command:
+      program: bash
+      args:
+        - "-c"
+        - |
+          FACILITY_ID="${FACILITY_ID:-unknown-facility}"
+          TODAY=$(date +%Y-%m-%d)
+          REPORT_DIR="reports/${FACILITY_ID}/${TODAY}"
+
+          echo "=== Food Safety Audit Archive ==="
+          echo "Facility: ${FACILITY_ID}"
+          echo "Date: ${TODAY}"
+          echo ""
+
+          if [ -d "${REPORT_DIR}" ]; then
+            echo "Audit artifacts:"
+            ls -la "${REPORT_DIR}/" 2>/dev/null || echo "No artifacts found"
+            echo ""
+            REPORT_COUNT=$(ls "${REPORT_DIR}/" 2>/dev/null | wc -l | tr -d ' ')
+            echo "Total artifacts: ${REPORT_COUNT}"
+          else
+            echo "No report directory found at ${REPORT_DIR}"
+          fi
+
+          echo ""
+          echo "Checklist artifacts:"
+          ls checklists/ 2>/dev/null || echo "No checklists found"
+      cwd_mode: project_root
+      timeout_secs: 30
+
+  # ─── Daily Temperature Review Workflow Phases ─────────────────────────────────
+
+  ingest-temperature-logs:
+    mode: command
+    command:
+      program: bash
+      args:
+        - "-c"
+        - |
+          TODAY=$(date +%Y-%m-%d)
+          LOG_DIR="data/temperature-logs"
+
+          echo "=== Temperature Log Ingestion ==="
+          echo "Date: ${TODAY}"
+          echo ""
+
+          if [ -d "${LOG_DIR}" ]; then
+            echo "Available temperature logs:"
+            ls -la "${LOG_DIR}/"
+            echo ""
+            LOG_COUNT=$(ls "${LOG_DIR}/"*.json 2>/dev/null | wc -l | tr -d ' ')
+            echo "Log files found: ${LOG_COUNT}"
+
+            # Validate JSON format of each log
+            for f in "${LOG_DIR}/"*.json; do
+              if [ -f "$f" ]; then
+                if python3 -c "import json,sys; json.load(open('$f'))" 2>/dev/null; then
+                  echo "✓ Valid JSON: $f"
+                else
+                  echo "✗ Invalid JSON: $f"
+                fi
+              fi
+            done
+          else
+            echo "No temperature log directory found. Creating sample structure..."
+            mkdir -p "${LOG_DIR}"
+            echo "Directory created: ${LOG_DIR}"
+          fi
+      cwd_mode: project_root
+      timeout_secs: 60
+
+  analyze-temperature-data:
+    mode: agent
+    agent: temperature-analyst
+    decision_contract:
+      required_fields: [verdict, reasoning, risk_level, exceedance_count, product_action_required]
+    directive: |
+      Analyze all temperature logs in data/temperature-logs/ for today's date.
+
+      1. Read each JSON log file in data/temperature-logs/
+         Expected format: { facility_id, equipment_id, equipment_type, readings: [{ timestamp, temp_f, location }] }
+
+      2. For each equipment unit, apply temperature standards:
+         - Refrigeration: ≤40°F (alert at >42°F for >15 min, critical at >44°F for >30 min)
+         - Freezer: ≤0°F (alert at >5°F for >60 min, critical at >10°F any reading)
+         - Hot holding: ≥140°F (alert at <135°F for >15 min, critical at <130°F)
+         - Walk-in cooler: ≤38°F (stricter standard for raw meat)
+
+      3. Calculate time-temperature abuse for each exceedance (duration × degree of deviation)
+
+      4. Determine risk level: "compliant" | "warning" | "critical"
+
+      5. Record findings in memory under: "temperature/{facility_id}/{date}"
+
+      6. Save analysis to: reports/temperature/{today_date}/analysis.json
+
+      7. Return verdict:
+         - verdict: "compliant" | "warning" | "critical"
+         - risk_level: same
+         - exceedance_count: number of threshold breaches
+         - facilities_affected: list of facility IDs with exceedances
+         - product_action_required: true if any product may be unsafe
+         - reasoning: summary of most significant findings
+    capabilities:
+      mutates_state: false
+      writes_files: true
+      requires_commit: false
+
+  generate-temperature-alert:
+    mode: agent
+    agent: temperature-analyst
+    directive: |
+      Generate a temperature exceedance alert for the findings from today's analysis.
+
+      1. Load the temperature analysis from: reports/temperature/{today_date}/analysis.json
+
+      2. Write a temperature alert report: reports/temperature/{today_date}/alert.md
+         Include:
+         - Alert level (WARNING or CRITICAL) with timestamp
+         - Affected facilities and equipment
+         - Specific exceedances with times and temperatures
+         - Duration of temperature abuse
+         - Products at risk (lot codes if traceable)
+         - Recommended immediate actions:
+           * WARNING: Verify equipment operation, check door seals, alert maintenance
+           * CRITICAL: Quarantine affected product, do not ship, initiate food safety investigation
+         - Regulatory implications if critical (21 CFR 117 CCP deviation requirements)
+
+      3. Log the alert in memory: "temperature/alerts/{date}"
+
+      4. If CRITICAL: also create a GitHub issue via filesystem write to a staging file
+         that the corrective-action-writer can pick up
+    capabilities:
+      mutates_state: false
+      writes_files: true
+      requires_commit: false
+
+  log-temperature-compliance:
+    mode: agent
+    agent: temperature-analyst
+    directive: |
+      Log today's temperature compliance results to the facility history record.
+
+      1. Load today's analysis: reports/temperature/{today_date}/analysis.json
+      2. Update memory record: "temperature/daily-log"
+         Append: { date, overall_status: "compliant"|"warning"|"critical", facility_id,
+           exceedance_count, equipment_affected: [] }
+
+      3. Check if any facility has had 3+ warning or critical readings in the past 30 days
+         (query memory: "temperature/{facility_id}/monthly-summary")
+         If so, write a flag to: reports/temperature/{today_date}/escalation-flag.txt
+         with message: "Facility {id} has persistent temperature control issues — schedule targeted audit"
+
+      4. Confirm logging complete with summary of today's status
+    capabilities:
+      mutates_state: false
+      writes_files: true
+      requires_commit: false
+
+  # ─── Monthly Compliance Summary Workflow Phases ───────────────────────────────
+
+  compile-audit-history:
+    mode: agent
+    agent: compliance-reporter
+    directive: |
+      Compile the full audit history for all facilities for the monthly compliance summary.
+
+      1. Query memory for all facility audit histories:
+         Keys matching pattern: "facility/*/audit-history"
+
+      2. For each facility, extract the last 12 months of audit records
+
+      3. Calculate per-facility metrics:
+         - Audit frequency (actual vs scheduled)
+         - Average compliance rate (% items passing)
+         - Average risk score trend
+         - Total findings by severity (critical, major, minor)
+         - Open corrective actions (query: "facility/*/open-caps")
+         - Time-to-closure for completed CAPs
+
+      4. Calculate portfolio-level metrics:
+         - Overall portfolio compliance rate
+         - Highest-risk facilities (ranked by risk score)
+         - Most common finding categories
+         - CAP completion rate
+
+      5. Save compiled data to: reports/monthly/{year}-{month}/compiled-history.json
+    capabilities:
+      mutates_state: false
+      writes_files: true
+      requires_commit: false
+
+  generate-monthly-compliance-report:
+    mode: agent
+    agent: compliance-reporter
+    directive: |
+      Generate the monthly food safety compliance report for executive and regulatory audiences.
+
+      1. Load compiled history: reports/monthly/{year}-{month}/compiled-history.json
+
+      2. Generate the Monthly Compliance Report (Markdown) with:
+         - Executive Summary: Portfolio compliance rate, month-over-month trend, notable incidents
+         - Facility Performance Table: Ranked by compliance rate with trend arrows (↑↓→)
+         - Top Risk Indicators: 5 most critical patterns or recurring findings across facilities
+         - Temperature Control Summary: Daily exceedance counts for the month, trend chart (ASCII)
+         - Corrective Action Status: Total open CAPs, overdue CAPs, closure rate
+         - Regulatory Risk Assessment: Any facilities at risk of FDA action (3 fails in 12 months)
+         - Upcoming Audits: Schedule for next month
+         - Certification Status: Which facilities have valid third-party certifications
+
+      3. Generate ASCII trend chart for compliance rate over 12 months
+
+      4. Flag any facility needing a regulatory notification to include in the report
+
+      5. Save report to: reports/monthly/{year}-{month}/compliance-report.md
+
+      6. Generate a one-page executive summary: reports/monthly/{year}-{month}/executive-summary.md
+    capabilities:
+      mutates_state: false
+      writes_files: true
+      requires_commit: false
+
+  export-compliance-package:
+    mode: command
+    command:
+      program: bash
+      args:
+        - "-c"
+        - |
+          YEAR_MONTH=$(date +%Y-%m)
+          REPORT_DIR="reports/monthly/${YEAR_MONTH}"
+
+          echo "=== Monthly Compliance Package Export ==="
+          echo "Period: ${YEAR_MONTH}"
+          echo ""
+
+          if [ -d "${REPORT_DIR}" ]; then
+            echo "Report files:"
+            ls -la "${REPORT_DIR}/"
+
+            # Create a combined package manifest
+            cat > "${REPORT_DIR}/package-manifest.json" << EOF
+          {
+            "package_type": "monthly_food_safety_compliance",
+            "period": "${YEAR_MONTH}",
+            "generated_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "files": $(ls "${REPORT_DIR}/" | python3 -c "import sys,json; print(json.dumps(sys.stdin.read().strip().split('\n')))"),
+            "status": "ready_for_distribution"
+          }
+          EOF
+            echo ""
+            echo "✓ Package manifest created"
+            echo "Distribution ready: ${REPORT_DIR}/"
+          else
+            echo "Report directory not found: ${REPORT_DIR}"
+            exit 1
+          fi
+      cwd_mode: project_root
+      timeout_secs: 60

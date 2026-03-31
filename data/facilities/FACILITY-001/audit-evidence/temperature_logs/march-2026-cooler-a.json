@@ -1,0 +1,22 @@
+{
+  "facility_id": "FACILITY-001",
+  "equipment_id": "COOLER-A",
+  "equipment_type": "refrigeration",
+  "product_stored": "dairy",
+  "critical_limit_f": 40,
+  "log_period": "2026-03-01 to 2026-03-30",
+  "readings": [
+    { "date": "2026-03-01", "min_temp_f": 36.8, "max_temp_f": 39.2, "avg_temp_f": 38.1, "exceedances": 0 },
+    { "date": "2026-03-02", "min_temp_f": 37.1, "max_temp_f": 40.1, "avg_temp_f": 38.4, "exceedances": 1, "note": "Brief exceedance 11:45-12:00, door left open during delivery" },
+    { "date": "2026-03-15", "min_temp_f": 36.5, "max_temp_f": 38.9, "avg_temp_f": 37.8, "exceedances": 0 },
+    { "date": "2026-03-28", "min_temp_f": 37.2, "max_temp_f": 39.8, "avg_temp_f": 38.6, "exceedances": 0 },
+    { "date": "2026-03-30", "min_temp_f": 37.0, "max_temp_f": 39.5, "avg_temp_f": 38.3, "exceedances": 0 }
+  ],
+  "monthly_summary": {
+    "days_compliant": 29,
+    "days_with_exceedances": 1,
+    "max_exceedance_duration_min": 15,
+    "max_exceedance_temp_f": 40.1,
+    "corrective_actions_taken": "Door closer repaired 2026-03-03"
+  }
+}

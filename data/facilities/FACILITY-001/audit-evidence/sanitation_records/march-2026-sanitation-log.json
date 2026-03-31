@@ -1,0 +1,58 @@
+{
+  "facility_id": "FACILITY-001",
+  "period": "2026-03",
+  "sanitation_schedule_version": "v3.2-2025-11",
+  "records": [
+    {
+      "date": "2026-03-01",
+      "area": "Receiving dock",
+      "task": "Deep clean + sanitize",
+      "completed": true,
+      "technician_id": "TECH-03",
+      "chemical": "QAC 200 ppm",
+      "concentration_verified": true,
+      "sign_off": "QA-SUPERVISOR"
+    },
+    {
+      "date": "2026-03-07",
+      "area": "Produce wash station",
+      "task": "Weekly equipment strip-down",
+      "completed": true,
+      "technician_id": "TECH-01",
+      "chemical": "Chlorine 50 ppm",
+      "concentration_verified": true,
+      "sign_off": "QA-SUPERVISOR"
+    },
+    {
+      "date": "2026-03-14",
+      "area": "Walk-in Cooler A",
+      "task": "Coil cleaning + drain sanitize",
+      "completed": true,
+      "technician_id": "TECH-02",
+      "chemical": "QAC 200 ppm",
+      "concentration_verified": true,
+      "sign_off": "QA-SUPERVISOR"
+    },
+    {
+      "date": "2026-03-14",
+      "area": "Walk-in Cooler B",
+      "task": "Coil cleaning + drain sanitize",
+      "completed": false,
+      "technician_id": null,
+      "note": "MISSED — Cooler B access restricted due to temperature investigation",
+      "sign_off": null
+    },
+    {
+      "date": "2026-03-21",
+      "area": "Employee break room",
+      "task": "Handwashing station inspection",
+      "completed": true,
+      "technician_id": "TECH-03",
+      "findings": "All soap and sanitizer dispensers stocked, towels available",
+      "sign_off": "QA-SUPERVISOR"
+    }
+  ],
+  "missed_tasks": 1,
+  "completion_rate_percent": 80,
+  "next_scheduled_full_sanitation": "2026-04-01"
+}

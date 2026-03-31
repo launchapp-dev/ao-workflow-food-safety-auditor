@@ -1,0 +1,62 @@
+default_workflow_ref: facility-audit
+
+workflows:
+  # ─── Primary: Full Facility Audit ─────────────────────────────────────────────
+  - id: facility-audit
+    name: "Facility Food Safety Audit"
+    description: "Complete HACCP audit pipeline — checklist generation, evidence review, finding classification, corrective action plans, and audit report"
+    phases:
+      - generate-checklist
+      - execute-audit
+      - classify-findings:
+          on_verdict:
+            pass:
+              target: generate-audit-report
+            conditional-pass:
+              target: create-corrective-actions
+            fail:
+              target: emergency-escalation
+      - emergency-escalation
+      - manual-critical-review:
+          on_verdict:
+            approve:
+              target: create-corrective-actions
+            reject:
+              target: execute-audit
+          max_rework_attempts: 2
+      - create-corrective-actions
+      - generate-audit-report
+      - archive-audit-artifacts
+    post_success:
+      merge:
+        strategy: squash
+        target_branch: main
+        create_pr: true
+        auto_merge: true
+        cleanup_worktree: true
+
+  # ─── Daily: Temperature Log Review ────────────────────────────────────────────
+  - id: daily-temperature-review
+    name: "Daily Temperature Log Review"
+    description: "Automated daily review of all facility temperature monitoring logs — detects exceedances, calculates time-temperature abuse, triggers alerts for critical violations"
+    phases:
+      - ingest-temperature-logs
+      - analyze-temperature-data:
+          on_verdict:
+            compliant:
+              target: log-temperature-compliance
+            warning:
+              target: generate-temperature-alert
+            critical:
+              target: generate-temperature-alert
+      - generate-temperature-alert
+      - log-temperature-compliance
+
+  # ─── Monthly: Compliance Summary ──────────────────────────────────────────────
+  - id: monthly-compliance-summary
+    name: "Monthly Food Safety Compliance Report"
+    description: "Monthly roll-up of all facility audits, corrective action status, temperature trends, and regulatory risk assessment"
+    phases:
+      - compile-audit-history
+      - generate-monthly-compliance-report
+      - export-compliance-package

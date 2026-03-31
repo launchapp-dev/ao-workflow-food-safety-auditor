@@ -1,0 +1,23 @@
+{
+  "facility_id": "FACILITY-001",
+  "equipment_id": "COOLER-B",
+  "equipment_type": "refrigeration",
+  "product_stored": "raw-produce",
+  "critical_limit_f": 40,
+  "log_period": "2026-03-01 to 2026-03-30",
+  "readings": [
+    { "date": "2026-03-01", "min_temp_f": 38.0, "max_temp_f": 44.5, "avg_temp_f": 41.2, "exceedances": 3, "note": "Door seal failure — recurring issue" },
+    { "date": "2026-03-02", "min_temp_f": 38.5, "max_temp_f": 46.1, "avg_temp_f": 42.3, "exceedances": 4, "note": "MAJOR exceedance, seal not replaced" },
+    { "date": "2026-03-03", "min_temp_f": 39.1, "max_temp_f": 43.2, "avg_temp_f": 41.5, "exceedances": 2 },
+    { "date": "2026-03-10", "min_temp_f": 37.8, "max_temp_f": 41.0, "avg_temp_f": 39.5, "exceedances": 1, "note": "Temporary seal patch applied 03-04" },
+    { "date": "2026-03-15", "min_temp_f": 38.2, "max_temp_f": 40.8, "avg_temp_f": 39.1, "exceedances": 0 }
+  ],
+  "monthly_summary": {
+    "days_compliant": 15,
+    "days_with_exceedances": 15,
+    "max_exceedance_duration_min": 180,
+    "max_exceedance_temp_f": 46.1,
+    "corrective_actions_taken": "Temporary patch applied 2026-03-04. Permanent seal replacement scheduled 2026-04-15.",
+    "open_cap_id": "CAP-2025-12-002"
+  }
+}
